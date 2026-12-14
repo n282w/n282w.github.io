@@ -130,6 +130,10 @@ label{display:block;font-weight:600;font-size:14px;margin:12px 0 6px}
 label i{color:var(--red);font-style:normal}
 form input,form textarea,form select{width:100%;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:11px 12px;font-size:16px}
 form textarea{min-height:76px;resize:vertical}
+.phrow{display:flex;gap:8px}.phrow input{flex:1}.phbtn{flex:0 0 auto;border:0;border-radius:10px;background:var(--ink);color:var(--bg);font-weight:700;padding:0 16px;cursor:pointer}
+.phbtn[disabled]{opacity:.5}.known{margin-top:10px;border:1.5px solid var(--red);border-radius:12px;padding:12px 14px;font-size:14px;line-height:1.5}
+.known b{font-size:15px}.known button{margin-top:6px;background:none;border:0;padding:0;color:var(--red);font-weight:600;text-decoration:underline;cursor:pointer;font-size:14px}
+
 .pay{display:grid;gap:8px}
 .pay label{display:flex;gap:10px;align-items:center;margin:0;border:1px solid var(--line);border-radius:10px;padding:12px;font-weight:500;cursor:pointer}
 .pay input{width:auto;accent-color:var(--red)}
@@ -163,9 +167,13 @@ form textarea{min-height:76px;resize:vertical}
   <section>
     <form id="form" novalidate>
       <h2>Thông tin nhận hàng</h2>
-      <label for="fName">Họ tên <i>*</i></label><input id="fName" autocomplete="name" required>
-      <label for="fPhone">Số điện thoại / Zalo <i>*</i></label><input id="fPhone" type="tel" inputmode="tel" autocomplete="tel" required>
-      <label for="fAddr">Địa chỉ nhận hàng <i>*</i></label><textarea id="fAddr" autocomplete="street-address" required placeholder="Số nhà, đường, phường/xã, tỉnh/thành"></textarea>
+      <label for="fPhone">Số điện thoại / Zalo <i>*</i></label>
+      <div class="phrow"><input id="fPhone" type="tel" inputmode="tel" autocomplete="tel" required placeholder="VD: 0912345678"><button type="button" id="phBtn" class="phbtn">Tiếp tục</button></div>
+      <div id="known" class="known hide"></div>
+      <div id="newInfo" class="hide">
+        <label for="fName">Họ tên <i>*</i></label><input id="fName" autocomplete="name" required>
+        <label for="fAddr">Địa chỉ nhận hàng <i>*</i></label><textarea id="fAddr" autocomplete="street-address" required placeholder="Số nhà, đường, phường/xã, tỉnh/thành"></textarea>
+      </div>
       <label>Thanh toán</label>
       <div class="pay">
         <label><input type="radio" name="pay" value="Chuyển khoản" checked> Chuyển khoản (shop gửi mã QR sau khi xác nhận)</label>
@@ -317,33 +325,55 @@ function route(){
   window.scrollTo(0,0);
 }
 
+let SAVED=null,PH_DONE='';
+const normPh=v=>{let d=String(v||'').replace(/\D/g,'');if(d.startsWith('84')&&d.length>=11)d='0'+d.slice(2);return d};
+function showNew(msg){SAVED=null;$('#newInfo').classList.remove('hide');const k=$('#known');if(msg){k.innerHTML=msg;k.classList.remove('hide')}else k.classList.add('hide')}
+async function checkPhone(){
+  const ph=normPh($('#fPhone').value),err=$('#err');
+  if(!/^0\d{9}$/.test(ph)){err.textContent='Vui lòng nhập số điện thoại 10 số.';return}
+  err.textContent='';if(ph===PH_DONE)return;PH_DONE=ph;
+  const b=$('#phBtn');b.disabled=true;b.textContent='Đang kiểm tra…';
+  let r=null;
+  if(CONFIG.orderUrl){try{const c=new AbortController();const t=setTimeout(()=>c.abort(),7000);
+    const res=await fetch(CONFIG.orderUrl+'?action=lookup&phone='+ph,{signal:c.signal});clearTimeout(t);r=await res.json()}catch(x){r=null}}
+  b.disabled=false;b.textContent='Tiếp tục';
+  if(r&&r.found&&r.hasAddr){SAVED=r;$('#newInfo').classList.add('hide');
+    const k=$('#known');k.innerHTML=`<b>Chào ${esc(r.name||'bạn')}!</b><br>Shop sẽ giao tới địa chỉ bạn đã dùng lần trước: <b>…${esc(r.hint||'')}</b><br><button type="button" id="otherAddr">Giao tới địa chỉ khác</button>`;
+    k.classList.remove('hide');$('#otherAddr').onclick=()=>showNew('');}
+  else if(r&&r.found){showNew(`<b>Chào ${esc(r.name||'bạn')}!</b> Bạn điền giúp shop địa chỉ nhận hàng nhé.`)}
+  else showNew('');
+}
+
 function orderText(o){
   return `ĐƠN HÀNG ${o.id} – ${CONFIG.shop}\n${o.items.map(i=>`• #${i.n} ${i.c} size ${i.s} x${i.q} – ${vnd(i.s1*i.q)}`).join('\n')}\nTổng: ${vnd(o.total)} (chưa gồm ship)\n\nNgười nhận: ${o.name}\nSĐT: ${o.phone}\nĐịa chỉ: ${o.addr}\nThanh toán: ${o.pay}${o.note?'\nGhi chú: '+o.note:''}`;
 }
 
 async function submit(e){
   e.preventDefault();
-  const name=$('#fName').value.trim(),phone=$('#fPhone').value.trim(),addr=$('#fAddr').value.trim();
-  const err=$('#err');
-  if(!name||!addr||!/^[0-9+ .]{9,15}$/.test(phone)){err.textContent='Vui lòng điền họ tên, số điện thoại hợp lệ và địa chỉ.';return}
+  const phone=normPh($('#fPhone').value),err=$('#err');
+  if(!/^0\d{9}$/.test(phone)){err.textContent='Vui lòng nhập số điện thoại 10 số.';return}
+  if(phone!==PH_DONE){await checkPhone();return}
+  const useSaved=!!SAVED&&$('#newInfo').classList.contains('hide');
+  const name=useSaved?(SAVED.name||''):$('#fName').value.trim(),addr=useSaved?'':$('#fAddr').value.trim();
+  if(!useSaved&&(!name||!addr)){err.textContent='Vui lòng điền họ tên và địa chỉ nhận hàng.';$('#newInfo').scrollIntoView({behavior:'smooth',block:'center'});return}
   const {t,ks}=lines();if(!ks.length)return;
   if(!$('#szOk').checked){err.textContent='Vui lòng kiểm tra size và tích ô "Tôi đã kiểm tra size" trước khi gửi đơn.';$('#szChk').scrollIntoView({behavior:'smooth',block:'center'});return}
   const now=new Date();const p=n=>String(n).padStart(2,'0');
   const o={id:'HG'+p(now.getDate())+p(now.getMonth()+1)+'-'+p(now.getHours())+p(now.getMinutes())+String(Math.floor(Math.random()*90+10)),
     time:`${p(now.getDate())}/${p(now.getMonth()+1)}/${now.getFullYear()} ${p(now.getHours())}:${p(now.getMinutes())}`,
-    name,phone,addr,pay:document.querySelector('input[name=pay]:checked').value,note:$('#fNote').value.trim(),
+    name,phone,addr,saved:useSaved,pay:document.querySelector('input[name=pay]:checked').value,note:$('#fNote').value.trim(),
     items:ks.map(k=>{const [c,s]=k.split('|');return {n:BY[c].n,c,s,q:cart[k],s1:BY[c].s,m:BY[c].m,b:(BY[c].k||{})[s]||''}}),total:t};
   err.textContent='';$('#goBtn').disabled=true;$('#goBtn').textContent='Đang gửi…';
   let sent=false;
   if(CONFIG.orderUrl){try{await fetch(CONFIG.orderUrl,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(o)});sent=true}catch(x){sent=false}}
-  const txt=orderText(o);
+  const txt=orderText(useSaved?{...o,addr:'(địa chỉ đã lưu …'+(SAVED.hint||'')+')'}:o);
   $('#doneText').textContent=txt;
   $('#doneMsg').textContent=sent?`Mã đơn ${o.id}. Shop đã nhận đơn và sẽ liên hệ số ${phone} để xác nhận còn hàng, phí ship. Bạn không cần làm gì thêm.`:`Mã đơn ${o.id}. Vui lòng sao chép đơn và nhắn Zalo cho shop để shop nhận được đơn.`;
   if(CONFIG.zalo)$('#shopPhone').textContent=`Muốn hỏi thêm hoặc giục đơn: nhắn Zalo shop ${CONFIG.zalo} kèm nội dung đơn dưới đây.`;
   const z=$('#zaloLink');if(CONFIG.zalo){z.href='https://zalo.me/'+CONFIG.zalo.replace(/\D/g,'');z.classList.remove('hide')}
   if(CONFIG.bank&&o.pay==='Chuyển khoản'){const b=CONFIG.bank;$('#qrImg').src=`https://img.vietqr.io/image/${encodeURIComponent(b.id)}-${encodeURIComponent(b.acc)}-compact2.png?amount=${o.total}&addInfo=${encodeURIComponent(o.id)}&accountName=${encodeURIComponent(b.name)}`;$('#qrBox').classList.remove('hide')}
   try{const h=JSON.parse(localStorage.getItem('hhv_orders')||'[]');h.push(o);localStorage.setItem('hhv_orders',JSON.stringify(h))}catch(x){}
-  cart={};save();updN();$('#szOk').checked=false;$('#goBtn').disabled=false;$('#goBtn').textContent='Gửi đơn hàng';
+  cart={};save();updN();$('#szOk').checked=false;PH_DONE='';SAVED=null;$('#goBtn').disabled=false;$('#goBtn').textContent='Gửi đơn hàng';
   location.hash='da-dat';
 }
 
@@ -354,6 +384,9 @@ $('#size').addEventListener('change',e=>{st.z=e.target.value;st.lim=48;render()}
 $('#sort').addEventListener('change',e=>{st.o=e.target.value;render()});
 $('#more').addEventListener('click',()=>{st.lim+=48;render()});
 $('#grid').addEventListener('click',e=>{const b=e.target.closest('.sz button');if(b)add(b.dataset.c,b.dataset.s)});
+$('#phBtn').addEventListener('click',checkPhone);
+$('#fPhone').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();checkPhone()}});
+$('#fPhone').addEventListener('input',()=>{if(normPh($('#fPhone').value)!==PH_DONE){SAVED=null;$('#known').classList.add('hide');$('#newInfo').classList.add('hide')}});
 $('#cartBtn').addEventListener('click',()=>{location.hash='gio-hang'});
 $('#backBtn').addEventListener('click',()=>{location.hash='';render()});
 $('#againBtn').addEventListener('click',()=>{location.hash='';render()});
