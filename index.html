@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>N282W SPORT – Never too late to wear | Nike, On giảm 70%</title>
-<meta property="og:title" content="N282W SPORT – Nike, On chính hãng giảm 70%">
-<meta name="description" content="Hàng Nike, On chính hãng giảm 70%. Chọn mẫu, cho vào giỏ và để lại thông tin, shop sẽ liên hệ xác nhận.">
+<title>N282W SPORT – Never too late to wear | Đồ thể thao chính hãng giảm 70%</title>
+<meta property="og:title" content="N282W SPORT – Đồ thể thao chính hãng giảm 70%">
+<meta name="description" content="Giày, quần áo, phụ kiện thể thao chính hãng giảm 70%. Chọn mẫu, cho vào giỏ và để lại thông tin, shop sẽ liên hệ xác nhận.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,400..900;1,14..32,400..900&display=swap" rel="stylesheet">
 <meta name="theme-color" content="#121212">
@@ -77,7 +77,7 @@ input,select,textarea,button{font-family:inherit;font-style:italic}
 </style>
 <main id="shop">
 <section class="wrap hero">
-  <h1>Nike · On chính hãng <em>giảm 70%</em></h1>
+  <h1>Đồ thể thao chính hãng <em>giảm 70%</em></h1>
   <p>Chọn size để cho vào giỏ, rồi để lại thông tin nhận hàng. Shop sẽ nhắn Zalo xác nhận đơn và phí ship trước khi gửi. Hàng số lượng ít, ai đặt trước giữ trước.</p>
 </section>
 <div class="bar"><div class="wrap">
@@ -200,7 +200,7 @@ form textarea{min-height:76px;resize:vertical}
         <p class="nt">Size trên web là size US. Đối chiếu size bạn chọn bên dưới, nếu chưa chắc hãy đo bàn chân (hoặc vòng ngực/eo) rồi xem bảng.</p>
         <div id="szLines"></div>
         <details><summary>Xem bảng quy đổi size đầy đủ</summary><div id="szFull"></div>
-          <p class="nt">Đo bàn chân: đặt bàn chân lên tờ giấy, đánh dấu gót và đầu ngón dài nhất, đo cả 2 bàn chân và lấy số dài hơn. Nằm giữa 2 size thì chọn size lớn hơn. Quần áo Nike theo chuẩn Âu–Mỹ, thường rộng hơn size châu Á. Nguồn: bảng size chính thức Nike.</p></details>
+          <p class="nt">Đo bàn chân: đặt bàn chân lên tờ giấy, đánh dấu gót và đầu ngón dài nhất, đo cả 2 bàn chân và lấy số dài hơn. Nằm giữa 2 size thì chọn size lớn hơn. Quần áo theo chuẩn Âu–Mỹ, thường rộng hơn size châu Á. Nguồn: bảng size chính thức của hãng.</p></details>
         <label class="szok"><input type="checkbox" id="szOk"> Tôi đã kiểm tra size các sản phẩm trong giỏ</label>
       </div>
       <button class="go" id="goBtn" type="submit">Gửi đơn hàng</button>
@@ -416,6 +416,7 @@ window.addEventListener('hashchange',route);
 
 $('#count').textContent='Đang tải catalog…';
 fetch('data.json?v='+Date.now()).then(r=>r.json()).then(d=>{
+  const NB=v=>typeof v==='string'?v.replace(/\bnike\b\s*/gi,'').trim():v;d.forEach(x=>{x.m=NB(x.m);x.b=NB(x.b);x.t=NB(x.t)});
   DATA=d;BY=Object.fromEntries(d.map(x=>[x.c,x]));
   const P=new URLSearchParams(location.search).get('gio');
   if(P){cart={};P.split(',').forEach(x=>{const [c,s,n]=x.split('_');if(c&&s)cart[key(c,s)]=Math.max(1,+n||1)});history.replaceState(null,'',location.pathname+'#gio-hang')}
