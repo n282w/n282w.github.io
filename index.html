@@ -2,6 +2,18 @@
 <html lang="vi">
 <head>
 <meta charset="utf-8">
+<script>
+// Link cũ n282w.github.io: chuyển sang n282w.vn, giữ link giỏ (?gio=) và mang theo giỏ khách đang chọn dở
+if(location.hostname==='n282w.github.io'){
+  let q=location.search;
+  if(!new URLSearchParams(q).get('gio'))try{
+    const c=JSON.parse(localStorage.getItem('n282w_cart')||localStorage.getItem('hhv_cart')||'{}');
+    const g=Object.keys(c).map(k=>k.split('|').concat(c[k]).map(encodeURIComponent).join('_')).join(',');
+    if(g)q+=(q?'&':'?')+'gio='+g;
+  }catch(x){}
+  location.replace('https://n282w.vn/'+q+location.hash);
+}
+</script>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>N282W SPORT – Never too late to wear | Đồ thể thao chính hãng giảm 70%</title>
 <meta property="og:title" content="N282W SPORT – Đồ thể thao chính hãng giảm 70%">
